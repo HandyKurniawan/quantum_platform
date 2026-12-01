@@ -1182,21 +1182,21 @@ def create_circuit_polar_stim_normal(n, lstate, sim_type, p_error, seed, shots,
         m_last.append(qb_idx)
         
     circuit.append("H", h_last)
-    if error_1q != None:
-        for idx in h_last:
-            pq_targ = initial_layout[idx]
-            error_rate = error_1q[pq_targ] * p_error
-            circuit.append("X_ERROR", idx, error_rate)    
-    else:
-        circuit.append("X_ERROR", h_last, p_error)
+    # if error_1q != None:
+    #     for idx in h_last:
+    #         pq_targ = initial_layout[idx]
+    #         error_rate = error_1q[pq_targ] * p_error
+    #         circuit.append("X_ERROR", idx, error_rate)    
+    # else:
+    #     circuit.append("X_ERROR", h_last, p_error)
 
-    if error_1q != None:
-        for idx in m_last:
-            pq_targ = initial_layout[idx]
-            error_rate = error_1q[pq_targ] * p_error
-            circuit.append("X_ERROR", idx, error_rate)    
-    else:
-        circuit.append("X_ERROR", m_last, p_error)
+    # if error_1q != None:
+    #     for idx in m_last:
+    #         pq_targ = initial_layout[idx]
+    #         error_rate = error_1q[pq_targ] * p_error
+    #         circuit.append("X_ERROR", idx, error_rate)    
+    # else:
+    #     circuit.append("X_ERROR", m_last, p_error)
     circuit.append("M", m_last) 
     
 
