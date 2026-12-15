@@ -17,7 +17,7 @@ if set_type == "train":
     seed = 123456 # for training
 else:
     # seed = 999999 # for testing
-    seed = 999999 + 70000
+    seed = 999999 + 30000
 # seed = 999999 + 30000
 # seed = 999999 + 40000
 # seed = 999999 + 50000
@@ -31,7 +31,7 @@ i_list = [8]
 # sim_type_list = ["m1", "normal"]
 p_error_list = [0.01, 0.02, 0.025, 0.03, 0.035, 0.04, 0.045, 0.05]
 lstate_list = ["x"]
-sim_type_list = ["m1"]
+sim_type_list = ["normal"]
 # p_error_list = [0.01]
 
 

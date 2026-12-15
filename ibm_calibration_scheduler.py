@@ -8,11 +8,17 @@ def insert_calibration_data():
 
     try:
         # MySQL connection parameters
+        # mysql_config = {
+        #     'user': 'handy',
+        #     'password': 'handy',
+        #     'host': 'localhost',
+        #     'database': 'calibration_data'
+        # }
         mysql_config = {
             'user': 'handy',
             'password': 'handy',
             'host': 'localhost',
-            'database': 'calibration_data'
+            'database': 'framework'
         }
 
         # Connect to the MySQL database
@@ -22,7 +28,7 @@ def insert_calibration_data():
         hw_provider = "IBM"
 
         # get all the backends
-        cursor.execute('SELECT hw_name, 2q_native_gates FROM calibration_data.hardware WHERE hw_provider = %s AND status IS NULL ', (hw_provider, ))
+        cursor.execute('SELECT hw_name, 2q_native_gates FROM framework.hardware WHERE hw_provider = %s AND status IS NULL ', (hw_provider, ))
 
         # Fetch all the rows from the result set
         results = cursor.fetchall()
@@ -30,7 +36,7 @@ def insert_calibration_data():
         cursor.close()
         conn.close()
 
-        #results = [["ibm_prague", ""]]
+        # results = [["ibm_fez", ""]]
 
         # Loop through the results
         for result in results:
@@ -74,8 +80,9 @@ def insert_calibration_data():
                     print(hw_name, "Data ("+ str(calibration_datetime) +") inserted with ID:", calibration_id, now.strftime("%Y-%m-%d %H:%M:%S"))
 
                     #print(qubit_spec)
+                    # print("before ibm_gate_spec")
                     for g in json_data['gates']:
-                        #print(g["gate"], g["qubits"], len(g["qubits"]))
+                        print(g["gate"], g["qubits"], len(g["qubits"]))
 
                         qubit_control = None
                         qubit_target = None
@@ -88,7 +95,7 @@ def insert_calibration_data():
 
                         p = g["parameters"]
 
-                        if (g["gate"] == "reset"):
+                        if (g["gate"] == "reset" or g["gate"] == "reset_2"):
                             pGateError = 0
                             pGateLength = p[0]["value"]
                         else: 
@@ -99,6 +106,7 @@ def insert_calibration_data():
                         pDate = str.replace(p[0]["date"], "Z", "")
                         # Insert data into "rigetti_qubit_spec" table
 
+                        
                         cursor.execute('''
                             INSERT INTO ibm_gate_spec (
                                 calibration_id,
@@ -119,8 +127,11 @@ def insert_calibration_data():
                             pGateLength,   # value of gate length
                         ))
 
+                    # print("after ibm_gate_spec")
+
 
                     for qubit, q in enumerate(json_data['qubits']):
+                        # print(qubit)
                         pT1 = None
                         pT2 = None
                         pfrequency = None
@@ -214,6 +225,7 @@ def insert_calibration_data():
                                 preadout_length_date
                             ))
 
+                    # print("after_qubit_spec")
 
                     # Save the date for the general values
                     for g in json_data['general']:
@@ -221,6 +233,8 @@ def insert_calibration_data():
                         pName = g["name"]
                         pUnit = g["unit"]
                         pValue = g["value"]
+
+                        # print(pDate, pName, pUnit, pValue)
 
                         cursor.execute('''
                             INSERT INTO ibm_general_spec (

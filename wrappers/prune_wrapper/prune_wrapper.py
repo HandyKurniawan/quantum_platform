@@ -93,7 +93,7 @@ def generate_figures(G, pos, node_errors, edge_errors, title="", edge_colors = "
         sm_edge = ScalarMappable(cmap=edge_cmap)
         sm_edge.set_array([])
         cbar_edge = plt.colorbar(sm_edge, cax=cax_edge)
-        cbar_edge.set_label('ECR error', fontsize=10)
+        cbar_edge.set_label('CZ error', fontsize=10)
         
         cbar_edge.ax.yaxis.set_label_position('left')
         cbar_edge.ax.yaxis.label.set_verticalalignment('center')
@@ -116,7 +116,7 @@ def get_cal_edge_errors(cal_id, conn):
     
     sql = '''
     SELECT qubit_control, qubit_target, CASE WHEN ecr_error = 0 THEN cz_error ELSE ecr_error END 
-    FROM calibration_data.ibm_two_qubit_gate_spec 
+    FROM framework.ibm_two_qubit_gate_spec 
     WHERE calibration_id = {};
     '''.format(cal_id)
     
@@ -144,7 +144,7 @@ def get_cal_node_errors(cal_id, conn):
     
     sql = '''
     SELECT qubit, readout_error
-    FROM calibration_data.ibm_qubit_spec 
+    FROM framework.ibm_qubit_spec 
     WHERE calibration_id = {};
     '''.format(cal_id)
     
@@ -195,13 +195,41 @@ def generate_edge_errors(G, conn, cal_id = None):
             edge_errors.append(float(cal_edge_errors[e]))
     
     return edge_errors
+
+import random
+
+def generate_node_error_dict(G_full, conn, cal_id=None):
+    """Returns {qubit_id: float_readout_error} for all nodes in G_full."""
+    if cal_id is None:
+        return {n: random.uniform(0, 0.4) for n in G_full.nodes()}
+
+    cal_node_errors = get_cal_node_errors(cal_id, conn)
+    return {n: float(cal_node_errors[n]) for n in G_full.nodes()}
+
+
+def generate_edge_error_dict(G_full, conn, cal_id=None):
+    """Returns {(u, v): float_cz_error} for all edges in G_full (direction-safe)."""
+    if cal_id is None:
+        return {e: random.uniform(0, 0.4) for e in G_full.edges()}
+
+    cal_edge_errors = get_cal_edge_errors(cal_id, conn)
+    edge_err_dict = {}
+    for u, v in G_full.edges():
+        if (u, v) in cal_edge_errors:
+            err = float(cal_edge_errors[(u, v)])
+        elif (v, u) in cal_edge_errors:
+            err = float(cal_edge_errors[(v, u)])
+        else:
+            raise KeyError(f"Edge {(u, v)} not found in calibration data.")
+        edge_err_dict[(u, v)] = err
+    return edge_err_dict
     
 def get_latest_calibration_id(hw_name, conn):
     # conn = mysql.connector.connect(**mysql_config)
     cursor = conn.cursor()
 
     sql = """
-    SELECT calibration_id, calibration_datetime FROM calibration_data.ibm 
+    SELECT calibration_id, calibration_datetime FROM framework.ibm 
 WHERE hw_name = "{}" 
 ORDER BY calibration_datetime DESC LIMIT 1
 """.format(hw_name)
@@ -219,7 +247,7 @@ ORDER BY calibration_datetime DESC LIMIT 1
 
     return cal_id, cal_datetime
     
-def get_edges_threshold(hw_name, threshold, conn, cal_id = None):
+def get_edges_threshold(hw_name, threshold, conn, cal_id = None, ret_type="edge"):
     # conn = mysql.connector.connect(**mysql_config)
     cursor = conn.cursor()
 
@@ -236,7 +264,7 @@ def get_edges_threshold(hw_name, threshold, conn, cal_id = None):
     SELECT qubit_control, qubit_target, AVG({native_gates_2q}_error) AS avg_{native_gates_2q}_error
     FROM (
     SELECT DISTINCT qubit_control, qubit_target, {native_gates_2q}_error, {native_gates_2q}_date
-    FROM calibration_data.ibm_two_qubit_gate_spec q
+    FROM framework.ibm_two_qubit_gate_spec q
     WHERE q.hw_name = "{hw_name}" AND {native_gates_2q}_error != 1
     AND {native_gates_2q}_date BETWEEN date_add(now(), INTERVAL -30 DAY) AND now()
     ) X GROUP BY qubit_control, qubit_target) Y
@@ -245,7 +273,7 @@ def get_edges_threshold(hw_name, threshold, conn, cal_id = None):
     else:
         sql = f"""
     SELECT qubit_control, qubit_target
-    FROM calibration_data.ibm_two_qubit_gate_spec q
+    FROM framework.ibm_two_qubit_gate_spec q
     WHERE q.hw_name = "{hw_name}" 
     AND CASE WHEN {native_gates_2q}_error = 0 THEN {native_gates_2q}_error ELSE {native_gates_2q}_error END > {threshold} 
     AND calibration_id = {cal_id}
@@ -266,7 +294,11 @@ def get_edges_threshold(hw_name, threshold, conn, cal_id = None):
         nodes_list.append(c)
         nodes_list.append(t)
 
-    return list(set(nodes_list))
+    # return list(set(nodes_list))
+    if ret_type == "edge":
+        return list(set(edges_list))
+    else:
+        return list(set(nodes_list))
     
 def get_readout_threshold(hw_name, threshold, conn, cal_id = None):
     # conn = mysql.connector.connect(**mysql_config)
@@ -281,8 +313,8 @@ def get_readout_threshold(hw_name, threshold, conn, cal_id = None):
     SELECT qubit, AVG(readout_error) as avg_readout_error
     FROM (
     SELECT DISTINCT qubit, readout_error, readout_error_date
-    FROM calibration_data.ibm_qubit_spec q
-    INNER JOIN calibration_data.ibm i ON q.calibration_id = i.calibration_id 
+    FROM framework.ibm_qubit_spec q
+    INNER JOIN framework.ibm i ON q.calibration_id = i.calibration_id 
     WHERE i.hw_name = "{}" AND readout_error != 1 AND readout_error_date BETWEEN date_add(now(), INTERVAL -30 DAY) AND now()
     ) X GROUP BY qubit) Y
     WHERE avg_readout_error > {};
@@ -290,8 +322,8 @@ def get_readout_threshold(hw_name, threshold, conn, cal_id = None):
     else:
         sql = """
     SELECT qubit, readout_error
-    FROM calibration_data.ibm_qubit_spec q
-    INNER JOIN calibration_data.ibm i ON q.calibration_id = i.calibration_id 
+    FROM framework.ibm_qubit_spec q
+    INNER JOIN framework.ibm i ON q.calibration_id = i.calibration_id 
     WHERE i.hw_name = "{}" AND readout_error > {} AND i.calibration_id = {}
 
     """.format(hw_name, threshold, cal_id)
@@ -315,9 +347,9 @@ def get_LF_qubits(hw_name, num_qubits, conn):
     cursor = conn.cursor()
 
     sql = """
-    SELECT DISTINCT q.name, g.value, q.qubits FROM calibration_data.ibm_qlist_spec q
-INNER JOIN calibration_data.ibm_general_spec g ON q.calibration_id = g.calibration_id AND q.name = g.name
-INNER JOIN calibration_data.ibm i ON q.calibration_id = i.calibration_id
+    SELECT DISTINCT q.name, g.value, q.qubits FROM framework.ibm_qlist_spec q
+INNER JOIN framework.ibm_general_spec g ON q.calibration_id = g.calibration_id AND q.name = g.name
+INNER JOIN framework.ibm i ON q.calibration_id = i.calibration_id
 WHERE i.hw_name = "{}" AND q.name = "lf_{}" ORDER BY i.calibration_datetime DESC limit 1;
 
     """.format(hw_name, num_qubits)
